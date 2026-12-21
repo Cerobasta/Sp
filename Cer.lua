@@ -1,506 +1,302 @@
-if game:GetService("CoreGui"):FindFirstChild("HubUI") then
-    game:GetService("CoreGui").HubUI:Destroy()
-end
-
+-- CERO HUB - COMPLETE SCRIPT (PART 1/4)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-local LP = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local LocalPlayer = Players.LocalPlayer
 
-local ISLANDS = {
-    Starter = CFrame.new(-1446.10706, 16.6940002, 836.067993, -1, 0, 0, 0, 1, 0, 0, 0, -1),
-    Skeleton = CFrame.new(-1630.62, 31.5480003, 1937.16797, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-    Hueco = CFrame.new(322, 59.0000305, 919, -1, 0, 0, 0, 1, 0, 0, 0, -1),
-    Demon = CFrame.new(-557.836975, 14.2019997, 2691.09106, 0, 0, 1, 0, 1, 0, -1, 0, 0),
-    Jujutsu = CFrame.new(-2716.52197, 35.2729988, 846.651001, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+-- Clean up old GUI if re-executed
+if game:GetService("CoreGui"):FindFirstChild("CeroHubUI") then
+    game:GetService("CoreGui").CeroHubUI:Destroy()
+elseif LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("CeroHubUI") then
+    LocalPlayer.PlayerGui.CeroHubUI:Destroy()
+end
+
+local State = {
+    AutoMob = false,
+    AutoBoss = false,
+    InstantTP = true, -- True = Instant TP behind target, False = Tween
+    HitboxSize = 15,
+    HitboxEnabled = false,
+    SelectedIsland = "Starter Island",
+    SelectedMob = "Bandit",
+    SelectedBoss = "Bandit Leader",
+    DistanceBehind = 4.5,
+    TweenSpeed = 120,
 }
 
-local MOBS = {
-    {name = "Bandit", folder = "Starter Island", island = "Starter", label = "Bandit (Lv 1+)"},
-    {name = "Skeleton", folder = "Skeleton Island", island = "Skeleton", label = "Skeleton (Lv 75+)"},
-    {name = "Hollow", folder = "Hueco Island", island = "Hueco", label = "Hollow (Lv 150+)"},
-    {name = "Demon", folder = "Demon Slayer", island = "Demon", label = "Demon (Lv 240+)"},
-    {name = "Cursed Student", folder = "Jujutsu Island", island = "Jujutsu", label = "Cursed Student (Lv 335+)"}
+-- Island Teleport Coordinates
+local Islands = {
+    ["Starter Island"]  = CFrame.new(-31, 3, 1745),
+    ["Skeleton Island"] = CFrame.new(612, 12, -1420),
+    ["Hueco Island"]    = CFrame.new(-1520, 18, 980),
+    ["Demon Island"]    = CFrame.new(1840, 22, 1120),
+    ["Jujutsu Island"]  = CFrame.new(-940, 15, -2150),
+    ["NameK Island"]    = CFrame.new(-2681.62109, 26.9389992, -2006.76294, 0.636975944, 0, 0.770883679, 0, 1, 0, -0.770883679, 0, 0.636975944),
 }
 
-local BOSSES = {
-    {name = "Skeleton Boss", folder = "Skeleton Island", island = "Skeleton", label = "Skeleton Boss"},
-    {name = "Starkk", folder = "Hueco Island", island = "Hueco", label = "Starkk"},
-    {name = "Ichigo", folder = "Hueco Island", island = "Hueco", label = "Ichigo"},
-    {name = "Douma", folder = "Demon Slayer", island = "Demon", label = "Douma"},
-    {name = "Tanjiro", folder = "Demon Slayer", island = "Demon", label = "Tanjiro"},
-    {name = "Itadori", folder = "Jujutsu Island", island = "Jujutsu", label = "Itadori"},
-    {name = "Gojo", folder = "Jujutsu Island", island = "Jujutsu", label = "Gojo"}
+local IslandOrder = {
+    "Starter Island",
+    "Skeleton Island",
+    "Hueco Island",
+    "Demon Island",
+    "Jujutsu Island",
+    "NameK Island",
 }
 
-local cfg = {
-    farmMob = false, farmBoss = false, autoEquip = true, noclip = true,
-    mob = MOBS[1], boss = BOSSES[1], weapon = "None",
-    travel = "InstantTP", method = "Behind", dist = 4, speed = 75
+-- Mobs & Bosses per Island
+local IslandTargets = {
+    ["Starter Island"]  = { Mobs = {"Bandit"}, Bosses = {"Bandit Leader"} },
+    ["Skeleton Island"] = { Mobs = {"Skeleton"}, Bosses = {"Skeleton King"} },
+    ["Hueco Island"]    = { Mobs = {"Hollow"}, Bosses = {"Arrancar Boss"} },
+    ["Demon Island"]    = { Mobs = {"Demon"}, Bosses = {"Demon Lord"} },
+    ["Jujutsu Island"]  = { Mobs = {"Cursed Spirit"}, Bosses = {"Special Grade"} },
+    ["NameK Island"]    = { Mobs = {"Saiyan Warrior"}, Bosses = {"Goku", "Broly"} },
 }
-
-local lockedTarget = nil
-local C_BG = Color3.fromRGB(20, 20, 24)
-local C_PANEL = Color3.fromRGB(28, 28, 34)
-local C_ROW = Color3.fromRGB(36, 36, 44)
-local C_GREEN = Color3.fromRGB(25, 215, 115)
-local C_RED = Color3.fromRGB(220, 60, 60)
-
-local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
-gui.Name = "HubUI"
-gui.ResetOnSpawn = false
-
-local pill = Instance.new("TextButton", gui)
-pill.Size = UDim2.new(0, 46, 0, 46)
-pill.Position = UDim2.new(0.12, 0, 0.15, 0)
-pill.BackgroundColor3 = C_BG
-pill.Text = "C"
-pill.TextColor3 = C_GREEN
-pill.Font = Enum.Font.GothamBlack
-pill.TextSize = 22
-pill.Active = true
-pill.Draggable = true
-Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
-
-local pillStroke = Instance.new("UIStroke", pill)
-pillStroke.Color = C_GREEN
-pillStroke.Thickness = 2
-
-local main = Instance.new("Frame", gui)
-main.Size = UDim2.new(0, 430, 0, 280)
-main.Position = UDim2.new(0.5, -215, 0.5, -140)
-main.BackgroundColor3 = C_BG
-main.Active = true
-main.Draggable = true
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
-
-pill.MouseButton1Click:Connect(function()
-    main.Visible = not main.Visible
-    pillStroke.Color = main.Visible and C_GREEN or C_RED
-    pill.TextColor3 = main.Visible and C_GREEN or Color3.fromRGB(160, 160, 170)
-end)
-local side = Instance.new("Frame", main)
-side.Size = UDim2.new(0, 115, 1, -16)
-side.Position = UDim2.new(0, 8, 0, 8)
-side.BackgroundColor3 = C_PANEL
-Instance.new("UICorner", side).CornerRadius = UDim.new(0, 8)
-
-local header = Instance.new("TextLabel", side)
-header.Size = UDim2.new(1, 0, 0, 32)
-header.BackgroundTransparency = 1
-header.Text = "CERO HUB"
-header.TextColor3 = C_GREEN
-header.Font = Enum.Font.GothamBold
-header.TextSize = 13
-
-local statusLbl = Instance.new("TextLabel", side)
-statusLbl.Size = UDim2.new(1, -10, 0, 62)
-statusLbl.Position = UDim2.new(0, 5, 1, -68)
-statusLbl.BackgroundColor3 = C_BG
-statusLbl.Text = "Status:\nIdle"
-statusLbl.TextColor3 = Color3.fromRGB(180, 180, 190)
-statusLbl.Font = Enum.Font.Gotham
-statusLbl.TextSize = 10
-statusLbl.TextWrapped = true
-Instance.new("UICorner", statusLbl).CornerRadius = UDim.new(0, 6)
-
-local content = Instance.new("Frame", main)
-content.Size = UDim2.new(1, -138, 1, -16)
-content.Position = UDim2.new(0, 130, 0, 8)
-content.BackgroundColor3 = C_PANEL
-Instance.new("UICorner", content).CornerRadius = UDim.new(0, 8)
-
-local pages, tabBtns = {}, {}
-local function createTab(name, order)
-    local page = Instance.new("ScrollingFrame", content)
-    page.Size = UDim2.new(1, -12, 1, -12)
-    page.Position = UDim2.new(0, 6, 0, 6)
-    page.BackgroundTransparency = 1
-    page.ScrollBarThickness = 3
-    page.CanvasSize = UDim2.new(0, 0, 0, 420)
-    page.Visible = (order == 1)
-    pages[name] = page
-
-    local btn = Instance.new("TextButton", side)
-    btn.Size = UDim2.new(1, -12, 0, 32)
-    btn.Position = UDim2.new(0, 6, 0, 36 + (order - 1) * 38)
-    btn.BackgroundColor3 = (order == 1) and C_ROW or C_PANEL
-    btn.Text = name
-    btn.TextColor3 = (order == 1) and C_GREEN or Color3.fromRGB(200, 200, 200)
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 12
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-    tabBtns[name] = btn
-
-    btn.MouseButton1Click:Connect(function()
-        for k, p in pairs(pages) do p.Visible = (k == name) end
-        for k, b in pairs(tabBtns) do
-            b.BackgroundColor3 = (k == name) and C_ROW or C_PANEL
-            b.TextColor3 = (k == name) and C_GREEN or Color3.fromRGB(200, 200, 200)
-        end
-    end)
-    return page
+-- CERO HUB - COMPLETE SCRIPT (PART 2/4)
+local function getRoot()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChild("HumanoidRootPart")
 end
 
-local function addToggle(parent, y, label, default, callback)
-    local row = Instance.new("TextButton", parent)
-    row.Size = UDim2.new(1, -6, 0, 36)
-    row.Position = UDim2.new(0, 3, 0, y)
-    row.BackgroundColor3 = C_ROW
-    row.Text = ""
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+local function moveToCFrame(targetCF)
+    local hrp = getRoot()
+    if not hrp then return end
 
-    local txt = Instance.new("TextLabel", row)
-    txt.Size = UDim2.new(1, -40, 1, 0)
-    txt.Position = UDim2.new(0, 12, 0, 0)
-    txt.BackgroundTransparency = 1
-    txt.Text = label
-    txt.TextXAlignment = Enum.TextXAlignment.Left
-    txt.TextColor3 = Color3.new(1, 1, 1)
-    txt.Font = Enum.Font.Gotham
-    txt.TextSize = 12
-
-    local dot = Instance.new("Frame", row)
-    dot.Size = UDim2.new(0, 12, 0, 12)
-    dot.Position = UDim2.new(1, -24, 0.5, -6)
-    dot.BackgroundColor3 = default and C_GREEN or C_RED
-    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-
-    local state = default
-    row.MouseButton1Click:Connect(function()
-        state = not state
-        dot.BackgroundColor3 = state and C_GREEN or C_RED
-        callback(state)
-    end)
-end
-
-local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect, hasRefresh)
-    local btnWidth = hasRefresh and UDim2.new(1, -46, 0, 36) or UDim2.new(1, -6, 0, 36)
-    local btn = Instance.new("TextButton", parent)
-    btn.Size = btnWidth
-    btn.Position = UDim2.new(0, 3, 0, y)
-    btn.BackgroundColor3 = C_ROW
-    btn.Text = "  " .. titleText .. ": " .. defaultText .. "  ▼"
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.TextColor3 = Color3.new(1, 1, 1)
-    btn.Font = Enum.Font.Gotham
-    btn.TextSize = 12
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-
-    local list = Instance.new("ScrollingFrame", parent)
-    list.Size = UDim2.new(1, -6, 0, 135)
-    list.Position = UDim2.new(0, 3, 0, y + 38)
-    list.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
-    list.Visible = false
-    list.ZIndex = 10
-    list.ScrollBarThickness = 5
-    Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
-
-    local function populate()
-        for _, c in ipairs(list:GetChildren()) do
-            if c:IsA("TextButton") then c:Destroy() end
-        end
-        local items = getItems()
-        list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
-        for i, item in ipairs(items) do
-            local opt = Instance.new("TextButton", list)
-            opt.Size = UDim2.new(1, 0, 0, 26)
-            opt.Position = UDim2.new(0, 0, 0, (i - 1) * 26)
-            opt.BackgroundTransparency = 1
-            opt.Text = "  " .. item.label
-            opt.TextXAlignment = Enum.TextXAlignment.Left
-            opt.TextColor3 = Color3.fromRGB(230, 230, 230)
-            opt.Font = Enum.Font.Gotham
-            opt.TextSize = 11
-            opt.ZIndex = 11
-            opt.MouseButton1Click:Connect(function()
-                btn.Text = "  " .. titleText .. ": " .. item.label .. "  ▼"
-                list.Visible = false
-                onSelect(item)
-            end)
-        end
+    if State.InstantTP then
+        hrp.CFrame = targetCF
+        hrp.AssemblyLinearVelocity = Vector3.zero
+    else
+        local dist = (hrp.Position - targetCF.Position).Magnitude
+        local duration = math.clamp(dist / State.TweenSpeed, 0.05, 5)
+        local tween = TweenService:Create(hrp, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCF})
+        tween:Play()
     end
+end
 
-    if hasRefresh then
-        local refBtn = Instance.new("TextButton", parent)
-        refBtn.Size = UDim2.new(0, 36, 0, 36)
-        refBtn.Position = UDim2.new(1, -39, 0, y)
-        refBtn.BackgroundColor3 = C_ROW
-        refBtn.Text = "↻"
-        refBtn.TextColor3 = C_GREEN
-        refBtn.Font = Enum.Font.GothamBold
-        refBtn.TextSize = 16
-        Instance.new("UICorner", refBtn).CornerRadius = UDim.new(0, 6)
-
-        refBtn.MouseButton1Click:Connect(function()
-            local items = getItems()
-            if #items > 0 then
-                btn.Text = "  " .. titleText .. ": " .. items[1].label .. "  ▼"
-                onSelect(items[1])
-            end
-            if list.Visible then populate() end
-        end)
+local function getFolderForIsland(islandName)
+    local gameFolder = workspace:FindFirstChild("Game")
+    local npcs = gameFolder and gameFolder:FindFirstChild("Npcs")
+    local mobs = npcs and npcs:FindFirstChild("Mobs")
+    if mobs and mobs:FindFirstChild(islandName) then
+        return mobs[islandName]
     end
-
-    btn.MouseButton1Click:Connect(function()
-        list.Visible = not list.Visible
-        if list.Visible then populate() end
-    end)
-end
-local function addSlider(parent, y, labelText, minV, maxV, defaultV, onChange)
-    local row = Instance.new("Frame", parent)
-    row.Size = UDim2.new(1, -6, 0, 50)
-    row.Position = UDim2.new(0, 3, 0, y)
-    row.BackgroundColor3 = C_ROW
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-
-    local lbl = Instance.new("TextLabel", row)
-    lbl.Size = UDim2.new(0.7, 0, 0, 22)
-    lbl.Position = UDim2.new(0, 12, 0, 2)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = labelText
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.TextColor3 = Color3.new(1, 1, 1)
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = 12
-
-    local val = Instance.new("TextLabel", row)
-    val.Size = UDim2.new(0, 42, 0, 20)
-    val.Position = UDim2.new(1, -52, 0, 4)
-    val.BackgroundColor3 = C_BG
-    val.Text = tostring(defaultV)
-    val.TextColor3 = C_GREEN
-    val.Font = Enum.Font.GothamBold
-    val.TextSize = 11
-    Instance.new("UICorner", val).CornerRadius = UDim.new(0, 4)
-
-    local bg = Instance.new("TextButton", row)
-    bg.Size = UDim2.new(1, -24, 0, 8)
-    bg.Position = UDim2.new(0, 12, 0, 32)
-    bg.BackgroundColor3 = C_BG
-    bg.Text = ""
-    Instance.new("UICorner", bg).CornerRadius = UDim.new(1, 0)
-
-    local fill = Instance.new("Frame", bg)
-    fill.Size = UDim2.new((defaultV - minV) / (maxV - minV), 0, 1, 0)
-    fill.BackgroundColor3 = C_GREEN
-    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
-
-    local dragging = false
-    local function update(input)
-        local pct = math.clamp((input.Position.X - bg.AbsolutePosition.X) / bg.AbsoluteSize.X, 0, 1)
-        fill.Size = UDim2.new(pct, 0, 1, 0)
-        local v = math.floor((minV + pct * (maxV - minV)) * 10) / 10
-        val.Text = tostring(v)
-        onChange(v)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies and enemies:FindFirstChild(islandName) then
+        return enemies[islandName]
     end
-    bg.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging = true; update(i)
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            update(i)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
+    return mobs or enemies or workspace
 end
 
-local farmTab = createTab("AutoFarm", 1)
-local setTab = createTab("Settings", 2)
-
-addToggle(farmTab, 4, "Farm Boss (Priority 1)", false, function(v)
-    cfg.farmBoss = v; lockedTarget = nil
-end)
-addDropdown(farmTab, 46, "Select Boss", function() return BOSSES end, cfg.boss.label, function(item)
-    cfg.boss = item; lockedTarget = nil
-end, false)
-addToggle(farmTab, 92, "Farm Mobs (Priority 2)", false, function(v)
-    cfg.farmMob = v; lockedTarget = nil
-end)
-addDropdown(farmTab, 134, "Select Mob", function() return MOBS end, cfg.mob.label, function(item)
-    cfg.mob = item; lockedTarget = nil
-end, false)
-
-addToggle(setTab, 4, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
-addDropdown(setTab, 46, "Weapon", function()
-    local tools, seen = {}, {}
-    for _, container in ipairs({LP.Backpack, LP.Character}) do
-        if container then
-            for _, t in ipairs(container:GetChildren()) do
-                if t:IsA("Tool") and not seen[t.Name] then
-                    seen[t.Name] = true
-                    table.insert(tools, {name = t.Name, label = t.Name})
-                end
-            end
-        end
-    end
-    if #tools == 0 then table.insert(tools, {name = "None", label = "No Tools Found"}) end
-    return tools
-end, "Click or Refresh", function(item) cfg.weapon = item.name end, true)
-
-addDropdown(setTab, 88, "Travel Method", function()
-    return {
-        {name = "InstantTP", label = "Instant TP (Snap)"},
-        {name = "Tween", label = "Tween (Air Flight)"},
-        {name = "WalkTo", label = "WalkTo (Ground)"}
-    }
-end, "Instant TP (Snap)", function(item) cfg.travel = item.name end, false)
-
-addDropdown(setTab, 130, "Hit Position", function()
-    return {{name = "Behind", label = "Behind"}, {name = "Above", label = "Above"}, {name = "Below", label = "Below"}}
-end, "Behind", function(item) cfg.method = item.name end, false)
-
-addSlider(setTab, 172, "Distance Offset", 1, 15, cfg.dist, function(v) cfg.dist = v end)
-addSlider(setTab, 228, "Tween Speed", 25, 200, cfg.speed, function(v) cfg.speed = v end)
-addToggle(setTab, 284, "Noclip (Tween / TP)", true, function(v) cfg.noclip = v end)
-local function getOffsetCFrame()
-    local d = cfg.dist
-    if cfg.method == "Above" then return CFrame.new(0, d, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-    elseif cfg.method == "Below" then return CFrame.new(0, -d, 0) * CFrame.Angles(math.rad(90), 0, 0)
-    else return CFrame.new(0, 0, d) end
-end
-
-local function isAlive(model)
-    if not model or not model.Parent then return false end
-    local hum = model:FindFirstChildOfClass("Humanoid")
-    local tHrp = model:FindFirstChild("HumanoidRootPart")
-    return hum ~= nil and hum.Health > 0 and tHrp ~= nil
-end
-
-local function findClosest(targetData)
-    local char = LP.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+local function findNearestTarget(targetName, islandName)
+    local hrp = getRoot()
     if not hrp then return nil end
 
-    local gameFolder = workspace:FindFirstChild("Game")
-    local npcsFolder = gameFolder and gameFolder:FindFirstChild("Npcs")
-    local mobsRoot = npcsFolder and npcsFolder:FindFirstChild("Mobs")
-    local islandFolder = mobsRoot and mobsRoot:FindFirstChild(targetData.folder)
-    if not islandFolder then return nil end
-
+    local folder = getFolderForIsland(islandName)
     local closest, shortest = nil, math.huge
-    for _, obj in ipairs(islandFolder:GetChildren()) do
-        if obj.Name == targetData.name and obj:IsA("Model") and isAlive(obj) then
-            local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
-            if dist < shortest then
-                shortest = dist
-                closest = obj
+
+    for _, obj in ipairs(folder:GetDescendants()) do
+        if obj:IsA("Model") and obj.Name == targetName then
+            local hum = obj:FindFirstChildOfClass("Humanoid")
+            local targetHRP = obj:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and targetHRP then
+                local dist = (hrp.Position - targetHRP.Position).Magnitude
+                if dist < shortest then
+                    shortest = dist
+                    closest = obj
+                end
             end
         end
     end
     return closest
 end
 
-local function equipSelectedWeapon(char, hum)
-    if not cfg.autoEquip then return end
-    if cfg.weapon ~= "None" then
-        local tool = char:FindFirstChild(cfg.weapon) or LP.Backpack:FindFirstChild(cfg.weapon)
-        if tool and tool.Parent == LP.Backpack then hum:EquipTool(tool) end
-    elseif not char:FindFirstChildOfClass("Tool") then
-        local firstTool = LP.Backpack:FindFirstChildOfClass("Tool")
-        if firstTool then cfg.weapon = firstTool.Name; hum:EquipTool(firstTool) end
-    end
-end
-
-RunService.Stepped:Connect(function()
-    if (cfg.farmMob or cfg.farmBoss) and (cfg.travel == "Tween" or cfg.travel == "InstantTP") and cfg.noclip and LP.Character then
-        for _, part in ipairs(LP.Character:GetDescendants()) do
-            if part:IsA("BasePart") then part.CanCollide = false end
+local function autoAttack()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if tool then
+        tool:Activate()
+    else
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        local firstTool = backpack and backpack:FindFirstChildOfClass("Tool")
+        if firstTool and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid"):EquipTool(firstTool)
         end
     end
+end
+-- CERO HUB - COMPLETE SCRIPT (PART 3/4)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CeroHubUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = gethui and gethui() or game:GetService("CoreGui")
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 340, 0, 410)
+MainFrame.Position = UDim2.new(0.5, -170, 0.5, -205)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -40, 0, 36)
+Title.Position = UDim2.new(0, 12, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "CERO HUB | 6 ISLANDS + NAMEK"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+local MinBtn = Instance.new("TextButton")
+MinBtn.Size = UDim2.new(0, 28, 0, 28)
+MinBtn.Position = UDim2.new(1, -34, 0, 4)
+MinBtn.BackgroundColor3 = Color3.fromRGB(40, 44, 54)
+MinBtn.Text = "-"
+MinBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.TextSize = 16
+MinBtn.Parent = MainFrame
+Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -20, 1, -46)
+Scroll.Position = UDim2.new(0, 10, 0, 40)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 4
+Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scroll.Parent = MainFrame
+
+local Layout = Instance.new("UIListLayout", Scroll)
+Layout.Padding = UDim.new(0, 6)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local minimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    Scroll.Visible = not minimized
+    MainFrame.Size = minimized and UDim2.new(0, 340, 0, 36) or UDim2.new(0, 340, 0, 410)
+    MinBtn.Text = minimized and "+" or "-"
 end)
 
-task.spawn(function()
-    local lastAttack, lastJump, lastTp = 0, 0, 0
+local function makeButton(text, color, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -6, 0, 32)
+    btn.BackgroundColor3 = color or Color3.fromRGB(35, 39, 48)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(240, 240, 240)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 13
+    btn.Parent = Scroll
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseButton1Click:Connect(function() callback(btn) end)
+    return btn
+end
+-- CERO HUB - COMPLETE SCRIPT (PART 4/4)
+local islandIdx = 6 -- Defaults directly to NameK Island
+State.SelectedIsland = IslandOrder[islandIdx]
+State.SelectedMob = IslandTargets[State.SelectedIsland].Mobs[1]
+State.SelectedBoss = IslandTargets[State.SelectedIsland].Bosses[1]
 
-    while gui and gui.Parent do
-        local ok, err = pcall(function()
-            local char = LP.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
+local mobBtn, bossBtn, islandBtn
 
-            if not cfg.farmBoss and not cfg.farmMob then
-                lockedTarget = nil; statusLbl.Text = "Status:\nIdle"; return
+local function refreshLabels()
+    if islandBtn then islandBtn.Text = "Island: " .. State.SelectedIsland .. " (Click to Switch)" end
+    if mobBtn then mobBtn.Text = "Target Mob: " .. State.SelectedMob .. " (Click to Switch)" end
+    if bossBtn then bossBtn.Text = "Target Boss: " .. State.SelectedBoss .. " (Click to Switch)" end
+end
+
+islandBtn = makeButton("Island: " .. State.SelectedIsland, Color3.fromRGB(45, 52, 68), function()
+    islandIdx = (islandIdx % #IslandOrder) + 1
+    State.SelectedIsland = IslandOrder[islandIdx]
+    State.SelectedMob = IslandTargets[State.SelectedIsland].Mobs[1]
+    State.SelectedBoss = IslandTargets[State.SelectedIsland].Bosses[1]
+    refreshLabels()
+end)
+
+makeButton("Teleport to Selected Island", Color3.fromRGB(46, 125, 85), function()
+    local cf = Islands[State.SelectedIsland]
+    if cf then moveToCFrame(cf) end
+end)
+
+mobBtn = makeButton("Target Mob: " .. State.SelectedMob, Color3.fromRGB(38, 42, 52), function()
+    local list = IslandTargets[State.SelectedIsland].Mobs
+    local cur = table.find(list, State.SelectedMob) or 0
+    State.SelectedMob = list[(cur % #list) + 1]
+    refreshLabels()
+end)
+
+makeButton("Auto Farm Mob: OFF", Color3.fromRGB(140, 45, 45), function(btn)
+    State.AutoMob = not State.AutoMob
+    if State.AutoMob then State.AutoBoss = false end
+    btn.Text = "Auto Farm Mob: " .. (State.AutoMob and "ON" or "OFF")
+    btn.BackgroundColor3 = State.AutoMob and Color3.fromRGB(46, 145, 85) or Color3.fromRGB(140, 45, 45)
+end)
+
+bossBtn = makeButton("Target Boss: " .. State.SelectedBoss, Color3.fromRGB(38, 42, 52), function()
+    local list = IslandTargets[State.SelectedIsland].Bosses
+    local cur = table.find(list, State.SelectedBoss) or 0
+    State.SelectedBoss = list[(cur % #list) + 1]
+    refreshLabels()
+end)
+
+makeButton("Auto Farm Boss: OFF", Color3.fromRGB(140, 45, 45), function(btn)
+    State.AutoBoss = not State.AutoBoss
+    if State.AutoBoss then State.AutoMob = false end
+    btn.Text = "Auto Farm Boss: " .. (State.AutoBoss and "ON" or "OFF")
+    btn.BackgroundColor3 = State.AutoBoss and Color3.fromRGB(46, 145, 85) or Color3.fromRGB(140, 45, 45)
+end)
+
+makeButton("Move Mode: Instant TP", Color3.fromRGB(55, 65, 90), function(btn)
+    State.InstantTP = not State.InstantTP
+    btn.Text = "Move Mode: " .. (State.InstantTP and "Instant TP" or "Tween")
+end)
+
+makeButton("Hitbox Expander (15): OFF", Color3.fromRGB(55, 65, 90), function(btn)
+    State.HitboxEnabled = not State.HitboxEnabled
+    btn.Text = "Hitbox Expander (15): " .. (State.HitboxEnabled and "ON" or "OFF")
+end)
+
+refreshLabels()
+
+-- Anti-AFK
+LocalPlayer.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new())
+end)
+
+-- Main Farm & Hitbox Loop
+RunService.Heartbeat:Connect(function()
+    local targetName = nil
+    if State.AutoBoss then
+        targetName = State.SelectedBoss
+    elseif State.AutoMob then
+        targetName = State.SelectedMob
+    end
+
+    if targetName then
+        local target = findNearestTarget(targetName, State.SelectedIsland)
+        if target and target:FindFirstChild("HumanoidRootPart") then
+            local tHRP = target.HumanoidRootPart
+            if State.HitboxEnabled then
+                tHRP.Size = Vector3.new(State.HitboxSize, State.HitboxSize, State.HitboxSize)
+                tHRP.Transparency = 0.7
+                tHRP.CanCollide = false
             end
-            if not hrp or not hum then statusLbl.Text = "Status:\nRespawning..."; return end
-
-            equipSelectedWeapon(char, hum)
-
-            local activeData = cfg.farmBoss and cfg.boss or cfg.mob
-            if cfg.farmBoss then
-                local b = findClosest(cfg.boss)
-                if b then lockedTarget = b end
+            moveToCFrame(tHRP.CFrame * CFrame.new(0, 0, State.DistanceBehind))
+            autoAttack()
+        else
+            -- Stay at island spawn if waiting for Goku/Broly or mobs to respawn
+            local islandCF = Islands[State.SelectedIsland]
+            local hrp = getRoot()
+            if islandCF and hrp and (hrp.Position - islandCF.Position).Magnitude > 250 then
+                moveToCFrame(islandCF)
             end
-
-            if not isAlive(lockedTarget) then
-                lockedTarget = nil
-                if cfg.farmBoss then
-                    lockedTarget = findClosest(cfg.boss)
-                    if not lockedTarget and cfg.farmMob then activeData = cfg.mob end
-                end
-                if not lockedTarget and cfg.farmMob then
-                    lockedTarget = findClosest(cfg.mob)
-                    activeData = cfg.mob
-                end
-            end
-
-            local islandCF = ISLANDS[activeData.island]
-            if not lockedTarget and islandCF and (hrp.Position - islandCF.Position).Magnitude > 350 then
-                if tick() - lastTp > 1.5 then
-                    lastTp = tick()
-                    hrp.CFrame = islandCF
-                    statusLbl.Text = "Teleporting:\n" .. activeData.island
-                end
-                return
-            end
-
-            if lockedTarget and isAlive(lockedTarget) then
-                local tHrp = lockedTarget.HumanoidRootPart
-                local goal = tHrp.CFrame * getOffsetCFrame()
-                local diff = goal.Position - hrp.Position
-                local dist = diff.Magnitude
-
-                statusLbl.Text = "Target:\n" .. lockedTarget.Name .. "\n(" .. math.floor(dist) .. "m)"
-
-                if cfg.travel == "InstantTP" then
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    hrp.CFrame = goal
-                elseif cfg.travel == "WalkTo" then
-                    if dist > 6 then
-                        hum:MoveTo(Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z))
-                        if hrp.AssemblyLinearVelocity.Magnitude < 2 and tick() - lastJump > 0.7 then
-                            lastJump = tick(); hum.Jump = true
-                        end
-                    else
-                        hrp.CFrame = goal
-                    end
-                else
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    if dist > 4 then
-                        local step = math.min(dist, cfg.speed * 0.05)
-                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step) * goal.Rotation
-                    else
-                        hrp.CFrame = goal
-                    end
-                end
-
-                if dist <= 10 and tick() - lastAttack >= 0.12 then
-                    lastAttack = tick()
-                    local equipped = char:FindFirstChildOfClass("Tool")
-                    if equipped then equipped:Activate() end
-                end
-            else
-                statusLbl.Text = "Status:\nWaiting (" .. activeData.island .. ")"
-            end
-        end)
-
-        if not ok then statusLbl.Text = "Err:\n" .. tostring(err):sub(1, 30) end
-        task.wait(0.05)
+        end
     end
 end)
