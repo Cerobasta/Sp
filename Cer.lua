@@ -40,98 +40,139 @@ local BOSSES = {
 
 local cfg = {
     farmMob = false, farmBoss = false, autoEquip = true, noclip = true,
-    mob = MOBS[1], boss = BOSSES[1], weapon = "None",
-    travel = "InstantTP", method = "Behind", dist = 4, speed = 75
+    selectedMobs = {[1] = true},
+    selectedBosses = {[8] = true, [9] = true},
+    weapon = "None", travel = "InstantTP", method = "Behind", dist = 4, speed = 75
 }
 
 local lockedTarget = nil
-local C_BG = Color3.fromRGB(20, 20, 24)
-local C_PANEL = Color3.fromRGB(28, 28, 34)
-local C_ROW = Color3.fromRGB(36, 36, 44)
-local C_GREEN = Color3.fromRGB(25, 215, 115)
-local C_RED = Color3.fromRGB(220, 60, 60)
+local islandCycleIdx = 1
 
+local C_BG = Color3.fromRGB(16, 13, 24)
+local C_SIDE = Color3.fromRGB(22, 18, 34)
+local C_ROW = Color3.fromRGB(30, 24, 46)
+local C_ACCENT = Color3.fromRGB(157, 78, 221)
+local C_TEXT = Color3.fromRGB(240, 238, 248)
+local C_MUTED = Color3.fromRGB(155, 148, 176)
 local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
 
-local pill = Instance.new("TextButton", gui)
-pill.Size = UDim2.new(0, 46, 0, 46)
-pill.Position = UDim2.new(0.12, 0, 0.15, 0)
-pill.BackgroundColor3 = C_BG
-pill.Text = "C"
-pill.TextColor3 = C_GREEN
-pill.Font = Enum.Font.GothamBlack
-pill.TextSize = 22
-pill.Active = true
-pill.Draggable = true
-Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+-- Minimized Floating Toggle Button ("K" for Kim's Hub)
+local reopenBtn = Instance.new("TextButton", gui)
+reopenBtn.Size = UDim2.new(0, 44, 0, 44)
+reopenBtn.Position = UDim2.new(0.08, 0, 0.2, 0)
+reopenBtn.BackgroundColor3 = C_SIDE
+reopenBtn.Text = "K"
+reopenBtn.TextColor3 = C_ACCENT
+reopenBtn.Font = Enum.Font.GothamBlack
+reopenBtn.TextSize = 20
+reopenBtn.Visible = false
+reopenBtn.Active = true
+reopenBtn.Draggable = true
+Instance.new("UICorner", reopenBtn).CornerRadius = UDim.new(1, 0)
+local rStroke = Instance.new("UIStroke", reopenBtn)
+rStroke.Color = C_ACCENT
+rStroke.Thickness = 2
 
-local pillStroke = Instance.new("UIStroke", pill)
-pillStroke.Color = C_GREEN
-pillStroke.Thickness = 2
-
+-- Main Window
 local main = Instance.new("Frame", gui)
-main.Size = UDim2.new(0, 430, 0, 280)
-main.Position = UDim2.new(0.5, -215, 0.5, -140)
+main.Size = UDim2.new(0, 480, 0, 310)
+main.Position = UDim2.new(0.5, -240, 0.5, -155)
 main.BackgroundColor3 = C_BG
 main.Active = true
 main.Draggable = true
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 8)
+local mStroke = Instance.new("UIStroke", main)
+mStroke.Color = Color3.fromRGB(52, 40, 82)
+mStroke.Thickness = 1.5
 
-pill.MouseButton1Click:Connect(function()
-    main.Visible = not main.Visible
-    pillStroke.Color = main.Visible and C_GREEN or C_RED
-    pill.TextColor3 = main.Visible and C_GREEN or Color3.fromRGB(160, 160, 170)
-end)
+-- Top Header Bar
+local topBar = Instance.new("Frame", main)
+topBar.Size = UDim2.new(1, 0, 0, 34)
+topBar.BackgroundColor3 = C_SIDE
+topBar.BorderSizePixel = 0
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 8)
+
+local titleLbl = Instance.new("TextLabel", topBar)
+titleLbl.Size = UDim2.new(1, -90, 1, 0)
+titleLbl.Position = UDim2.new(0, 14, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.RichText = true
+titleLbl.Text = "<b>Kim's Hub</b>  <font color='#9B94B0'>Anime Edition</font>"
+titleLbl.TextColor3 = C_TEXT
+titleLbl.Font = Enum.Font.Gotham
+titleLbl.TextSize = 13
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local minBtn = Instance.new("TextButton", topBar)
+minBtn.Size = UDim2.new(0, 26, 0, 26)
+minBtn.Position = UDim2.new(1, -60, 0, 4)
+minBtn.BackgroundTransparency = 1
+minBtn.Text = "—"
+minBtn.TextColor3 = C_TEXT
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 13
+
+local closeBtn = Instance.new("TextButton", topBar)
+closeBtn.Size = UDim2.new(0, 26, 0, 26)
+closeBtn.Position = UDim2.new(1, -30, 0, 4)
+closeBtn.BackgroundTransparency = 1
+closeBtn.Text = "✕"
+closeBtn.TextColor3 = C_TEXT
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+
+minBtn.MouseButton1Click:Connect(function() main.Visible = false; reopenBtn.Visible = true end)
+reopenBtn.MouseButton1Click:Connect(function() main.Visible = true; reopenBtn.Visible = false end)
+closeBtn.MouseButton1Click:Connect(function() cfg.farmMob = false; cfg.farmBoss = false; gui:Destroy() end)
+
+-- Left Sidebar
 local side = Instance.new("Frame", main)
-side.Size = UDim2.new(0, 115, 1, -16)
-side.Position = UDim2.new(0, 8, 0, 8)
-side.BackgroundColor3 = C_PANEL
-Instance.new("UICorner", side).CornerRadius = UDim.new(0, 8)
-
-local header = Instance.new("TextLabel", side)
-header.Size = UDim2.new(1, 0, 0, 32)
-header.BackgroundTransparency = 1
-header.Text = "CERO HUB"
-header.TextColor3 = C_GREEN
-header.Font = Enum.Font.GothamBold
-header.TextSize = 13
+side.Size = UDim2.new(0, 125, 1, -36)
+side.Position = UDim2.new(0, 0, 0, 36)
+side.BackgroundColor3 = C_SIDE
+side.BorderSizePixel = 0
 
 local statusLbl = Instance.new("TextLabel", side)
-statusLbl.Size = UDim2.new(1, -10, 0, 62)
-statusLbl.Position = UDim2.new(0, 5, 1, -68)
+statusLbl.Size = UDim2.new(1, -12, 0, 46)
+statusLbl.Position = UDim2.new(0, 6, 1, -52)
 statusLbl.BackgroundColor3 = C_BG
-statusLbl.Text = "Status:\nIdle"
-statusLbl.TextColor3 = Color3.fromRGB(180, 180, 190)
+statusLbl.Text = "Status: Idle"
+statusLbl.TextColor3 = C_MUTED
 statusLbl.Font = Enum.Font.Gotham
 statusLbl.TextSize = 10
 statusLbl.TextWrapped = true
 Instance.new("UICorner", statusLbl).CornerRadius = UDim.new(0, 6)
 
+-- Content Area
 local content = Instance.new("Frame", main)
-content.Size = UDim2.new(1, -138, 1, -16)
-content.Position = UDim2.new(0, 130, 0, 8)
-content.BackgroundColor3 = C_PANEL
-Instance.new("UICorner", content).CornerRadius = UDim.new(0, 8)
+content.Size = UDim2.new(1, -133, 1, -42)
+content.Position = UDim2.new(0, 129, 0, 38)
+content.BackgroundTransparency = 1
 
 local pages, tabBtns = {}, {}
-local function createTab(name, order)
+local function createTab(name, icon, order)
     local page = Instance.new("ScrollingFrame", content)
-    page.Size = UDim2.new(1, -12, 1, -12)
-    page.Position = UDim2.new(0, 6, 0, 6)
+    page.Size = UDim2.new(1, 0, 1, 0)
     page.BackgroundTransparency = 1
     page.ScrollBarThickness = 3
-    page.CanvasSize = UDim2.new(0, 0, 0, 420)
+    page.ScrollBarImageColor3 = C_ACCENT
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.Visible = (order == 1)
+    local layout = Instance.new("UIListLayout", page)
+    layout.Padding = UDim.new(0, 6)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
     pages[name] = page
 
     local btn = Instance.new("TextButton", side)
     btn.Size = UDim2.new(1, -12, 0, 32)
-    btn.Position = UDim2.new(0, 6, 0, 36 + (order - 1) * 38)
-    btn.BackgroundColor3 = (order == 1) and C_ROW or C_PANEL
-    btn.Text = name
-    btn.TextColor3 = (order == 1) and C_GREEN or Color3.fromRGB(200, 200, 200)
+    btn.Position = UDim2.new(0, 6, 0, 8 + (order - 1) * 36)
+    btn.BackgroundColor3 = (order == 1) and C_ROW or C_SIDE
+    btn.Text = "  " .. icon .. " | " .. name
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.TextColor3 = (order == 1) and C_TEXT or C_MUTED
     btn.Font = Enum.Font.GothamSemibold
     btn.TextSize = 12
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
@@ -140,156 +181,269 @@ local function createTab(name, order)
     btn.MouseButton1Click:Connect(function()
         for k, p in pairs(pages) do p.Visible = (k == name) end
         for k, b in pairs(tabBtns) do
-            b.BackgroundColor3 = (k == name) and C_ROW or C_PANEL
-            b.TextColor3 = (k == name) and C_GREEN or Color3.fromRGB(200, 200, 200)
+            b.BackgroundColor3 = (k == name) and C_ROW or C_SIDE
+            b.TextColor3 = (k == name) and C_TEXT or C_MUTED
         end
     end)
     return page
 end
 
-local function addToggle(parent, y, label, default, callback)
+local function addSection(parent, title)
+    local bar = Instance.new("Frame", parent)
+    bar.Size = UDim2.new(1, -6, 0, 26)
+    bar.BackgroundColor3 = C_SIDE
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 6)
+    local lbl = Instance.new("TextLabel", bar)
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.RichText = true
+    lbl.Text = "<font color='#9D4EDD'>>></font>   <b>" .. title .. "</b>   <font color='#9D4EDD'><<</font>"
+    lbl.TextColor3 = C_TEXT
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+end
+
+local function addToggle(parent, label, default, callback)
     local row = Instance.new("TextButton", parent)
     row.Size = UDim2.new(1, -6, 0, 36)
-    row.Position = UDim2.new(0, 3, 0, y)
     row.BackgroundColor3 = C_ROW
     row.Text = ""
+    row.AutoButtonColor = false
     Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 
     local txt = Instance.new("TextLabel", row)
-    txt.Size = UDim2.new(1, -40, 1, 0)
+    txt.Size = UDim2.new(1, -60, 1, 0)
     txt.Position = UDim2.new(0, 12, 0, 0)
     txt.BackgroundTransparency = 1
     txt.Text = label
     txt.TextXAlignment = Enum.TextXAlignment.Left
-    txt.TextColor3 = Color3.new(1, 1, 1)
-    txt.Font = Enum.Font.Gotham
+    txt.TextColor3 = C_TEXT
+    txt.Font = Enum.Font.GothamSemibold
     txt.TextSize = 12
 
-    local dot = Instance.new("Frame", row)
-    dot.Size = UDim2.new(0, 12, 0, 12)
-    dot.Position = UDim2.new(1, -24, 0.5, -6)
-    dot.BackgroundColor3 = default and C_GREEN or C_RED
-    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    local pillTrack = Instance.new("Frame", row)
+    pillTrack.Size = UDim2.new(0, 36, 0, 18)
+    pillTrack.Position = UDim2.new(1, -46, 0.5, -9)
+    pillTrack.BackgroundColor3 = default and C_ACCENT or Color3.fromRGB(50, 44, 70)
+    Instance.new("UICorner", pillTrack).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame", pillTrack)
+    knob.Size = UDim2.new(0, 14, 0, 14)
+    knob.Position = default and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
     local state = default
     row.MouseButton1Click:Connect(function()
         state = not state
-        dot.BackgroundColor3 = state and C_GREEN or C_RED
+        pillTrack.BackgroundColor3 = state and C_ACCENT or Color3.fromRGB(50, 44, 70)
+        knob.Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
         callback(state)
     end)
 end
 
-local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect, hasRefresh)
-    local btnWidth = hasRefresh and UDim2.new(1, -46, 0, 36) or UDim2.new(1, -6, 0, 36)
-    local btn = Instance.new("TextButton", parent)
-    btn.Size = btnWidth
-    btn.Position = UDim2.new(0, 3, 0, y)
-    btn.BackgroundColor3 = C_ROW
-    btn.Text = "  " .. titleText .. ": " .. defaultText .. "  ▼"
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.TextColor3 = Color3.new(1, 1, 1)
-    btn.Font = Enum.Font.Gotham
-    btn.TextSize = 12
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+local function addMultiDropdown(parent, label, items, selectedTable, onChanged)
+    local holder = Instance.new("Frame", parent)
+    holder.Size = UDim2.new(1, -6, 0, 38)
+    holder.BackgroundColor3 = C_ROW
+    holder.ClipsDescendants = true
+    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
 
-    local list = Instance.new("ScrollingFrame", parent)
-    list.Size = UDim2.new(1, -6, 0, 135)
-    list.Position = UDim2.new(0, 3, 0, y + 38)
-    list.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
-    list.Visible = false
-    list.ZIndex = 10
-    list.ScrollBarThickness = 5
+    local lbl = Instance.new("TextLabel", holder)
+    lbl.Size = UDim2.new(0.45, 0, 0, 38)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextColor3 = C_TEXT
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 12
+
+    local boxBtn = Instance.new("TextButton", holder)
+    boxBtn.Size = UDim2.new(0.5, -10, 0, 26)
+    boxBtn.Position = UDim2.new(0.5, 0, 0, 6)
+    boxBtn.BackgroundColor3 = C_SIDE
+    boxBtn.TextColor3 = C_TEXT
+    boxBtn.Font = Enum.Font.Gotham
+    boxBtn.TextSize = 11
+    Instance.new("UICorner", boxBtn).CornerRadius = UDim.new(0, 5)
+    local bStroke = Instance.new("UIStroke", boxBtn)
+    bStroke.Color = Color3.fromRGB(65, 52, 100)
+
+    local function updateSummary()
+        local names = {}
+        for i, item in ipairs(items) do
+            if selectedTable[i] then table.insert(names, item.name) end
+        end
+        if #names == 0 then boxBtn.Text = "None Selected  v"
+        elseif #names == 1 then boxBtn.Text = names[1] .. "  v"
+        else boxBtn.Text = #names .. " Selected (" .. names[1] .. "..)  v" end
+    end
+    updateSummary()
+
+    local list = Instance.new("ScrollingFrame", holder)
+    list.Size = UDim2.new(1, -16, 0, 130)
+    list.Position = UDim2.new(0, 8, 0, 42)
+    list.BackgroundColor3 = C_BG
+    list.ScrollBarThickness = 4
+    list.ScrollBarImageColor3 = C_ACCENT
+    list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
     Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
 
+    for i, item in ipairs(items) do
+        local opt = Instance.new("TextButton", list)
+        opt.Size = UDim2.new(1, -6, 0, 24)
+        opt.Position = UDim2.new(0, 3, 0, (i - 1) * 26 + 2)
+        opt.BackgroundColor3 = selectedTable[i] and Color3.fromRGB(48, 34, 78) or C_SIDE
+        opt.Text = (selectedTable[i] and "  [✓]  " or "  [   ]  ") .. item.label
+        opt.TextXAlignment = Enum.TextXAlignment.Left
+        opt.TextColor3 = selectedTable[i] and C_TEXT or C_MUTED
+        opt.Font = Enum.Font.Gotham
+        opt.TextSize = 11
+        Instance.new("UICorner", opt).CornerRadius = UDim.new(0, 4)
+
+        opt.MouseButton1Click:Connect(function()
+            selectedTable[i] = not selectedTable[i]
+            opt.BackgroundColor3 = selectedTable[i] and Color3.fromRGB(48, 34, 78) or C_SIDE
+            opt.Text = (selectedTable[i] and "  [✓]  " or "  [   ]  ") .. item.label
+            opt.TextColor3 = selectedTable[i] and C_TEXT or C_MUTED
+            updateSummary()
+            onChanged()
+        end)
+    end
+
+    local open = false
+    boxBtn.MouseButton1Click:Connect(function()
+        open = not open
+        holder.Size = open and UDim2.new(1, -6, 0, 178) or UDim2.new(1, -6, 0, 38)
+    end)
+end
+local function addSingleDropdown(parent, label, getItems, defaultText, onSelect, hasRefresh)
+    local holder = Instance.new("Frame", parent)
+    holder.Size = UDim2.new(1, -6, 0, 38)
+    holder.BackgroundColor3 = C_ROW
+    holder.ClipsDescendants = true
+    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
+
+    local lbl = Instance.new("TextLabel", holder)
+    lbl.Size = UDim2.new(0.45, 0, 0, 38)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextColor3 = C_TEXT
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 12
+
+    local wOffset = hasRefresh and -42 or -10
+    local boxBtn = Instance.new("TextButton", holder)
+    boxBtn.Size = UDim2.new(0.5, wOffset, 0, 26)
+    boxBtn.Position = UDim2.new(0.5, 0, 0, 6)
+    boxBtn.BackgroundColor3 = C_SIDE
+    boxBtn.Text = defaultText .. "  v"
+    boxBtn.TextColor3 = C_TEXT
+    boxBtn.Font = Enum.Font.Gotham
+    boxBtn.TextSize = 11
+    Instance.new("UICorner", boxBtn).CornerRadius = UDim.new(0, 5)
+
+    local list = Instance.new("ScrollingFrame", holder)
+    list.Size = UDim2.new(1, -16, 0, 90)
+    list.Position = UDim2.new(0, 8, 0, 42)
+    list.BackgroundColor3 = C_BG
+    list.ScrollBarThickness = 4
+    Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
+
+    local open = false
     local function populate()
-        for _, c in ipairs(list:GetChildren()) do
-            if c:IsA("TextButton") then c:Destroy() end
-        end
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
         local items = getItems()
-        list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
+        list.CanvasSize = UDim2.new(0, 0, 0, #items * 24)
         for i, item in ipairs(items) do
             local opt = Instance.new("TextButton", list)
-            opt.Size = UDim2.new(1, 0, 0, 26)
-            opt.Position = UDim2.new(0, 0, 0, (i - 1) * 26)
-            opt.BackgroundTransparency = 1
+            opt.Size = UDim2.new(1, -6, 0, 22)
+            opt.Position = UDim2.new(0, 3, 0, (i - 1) * 24 + 2)
+            opt.BackgroundColor3 = C_SIDE
             opt.Text = "  " .. item.label
             opt.TextXAlignment = Enum.TextXAlignment.Left
-            opt.TextColor3 = Color3.fromRGB(230, 230, 230)
+            opt.TextColor3 = C_TEXT
             opt.Font = Enum.Font.Gotham
             opt.TextSize = 11
-            opt.ZIndex = 11
+            Instance.new("UICorner", opt).CornerRadius = UDim.new(0, 4)
             opt.MouseButton1Click:Connect(function()
-                btn.Text = "  " .. titleText .. ": " .. item.label .. "  ▼"
-                list.Visible = false
+                boxBtn.Text = item.label .. "  v"
+                open = false
+                holder.Size = UDim2.new(1, -6, 0, 38)
                 onSelect(item)
             end)
         end
     end
 
     if hasRefresh then
-        local refBtn = Instance.new("TextButton", parent)
-        refBtn.Size = UDim2.new(0, 36, 0, 36)
-        refBtn.Position = UDim2.new(1, -39, 0, y)
-        refBtn.BackgroundColor3 = C_ROW
-        refBtn.Text = "↻"
-        refBtn.TextColor3 = C_GREEN
-        refBtn.Font = Enum.Font.GothamBold
-        refBtn.TextSize = 16
-        Instance.new("UICorner", refBtn).CornerRadius = UDim.new(0, 6)
-
-        refBtn.MouseButton1Click:Connect(function()
+        local ref = Instance.new("TextButton", holder)
+        ref.Size = UDim2.new(0, 26, 0, 26)
+        ref.Position = UDim2.new(1, -34, 0, 6)
+        ref.BackgroundColor3 = C_SIDE
+        ref.Text = "↻"
+        ref.TextColor3 = C_ACCENT
+        ref.Font = Enum.Font.GothamBold
+        ref.TextSize = 14
+        Instance.new("UICorner", ref).CornerRadius = UDim.new(0, 5)
+        ref.MouseButton1Click:Connect(function()
             local items = getItems()
-            if #items > 0 then
-                btn.Text = "  " .. titleText .. ": " .. items[1].label .. "  ▼"
-                onSelect(items[1])
-            end
-            if list.Visible then populate() end
+            if #items > 0 then boxBtn.Text = items[1].label .. "  v"; onSelect(items[1]) end
+            if open then populate() end
         end)
     end
 
-    btn.MouseButton1Click:Connect(function()
-        list.Visible = not list.Visible
-        if list.Visible then populate() end
+    boxBtn.MouseButton1Click:Connect(function()
+        open = not open
+        if open then populate() end
+        holder.Size = open and UDim2.new(1, -6, 0, 138) or UDim2.new(1, -6, 0, 38)
     end)
 end
-local function addSlider(parent, y, labelText, minV, maxV, defaultV, onChange)
+
+local function addSlider(parent, labelText, minV, maxV, defaultV, onChange)
     local row = Instance.new("Frame", parent)
-    row.Size = UDim2.new(1, -6, 0, 50)
-    row.Position = UDim2.new(0, 3, 0, y)
+    row.Size = UDim2.new(1, -6, 0, 42)
     row.BackgroundColor3 = C_ROW
     Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 
     local lbl = Instance.new("TextLabel", row)
-    lbl.Size = UDim2.new(0.7, 0, 0, 22)
-    lbl.Position = UDim2.new(0, 12, 0, 2)
+    lbl.Size = UDim2.new(0.45, 0, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = labelText
     lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.TextColor3 = Color3.new(1, 1, 1)
-    lbl.Font = Enum.Font.Gotham
+    lbl.TextColor3 = C_TEXT
+    lbl.Font = Enum.Font.GothamSemibold
     lbl.TextSize = 12
 
     local val = Instance.new("TextLabel", row)
-    val.Size = UDim2.new(0, 42, 0, 20)
-    val.Position = UDim2.new(1, -52, 0, 4)
-    val.BackgroundColor3 = C_BG
+    val.Size = UDim2.new(0, 34, 1, 0)
+    val.Position = UDim2.new(0.45, 0, 0, 0)
+    val.BackgroundTransparency = 1
     val.Text = tostring(defaultV)
-    val.TextColor3 = C_GREEN
+    val.TextColor3 = C_TEXT
     val.Font = Enum.Font.GothamBold
     val.TextSize = 11
-    Instance.new("UICorner", val).CornerRadius = UDim.new(0, 4)
 
     local bg = Instance.new("TextButton", row)
-    bg.Size = UDim2.new(1, -24, 0, 8)
-    bg.Position = UDim2.new(0, 12, 0, 32)
+    bg.Size = UDim2.new(0.42, 0, 0, 6)
+    bg.Position = UDim2.new(0.55, 0, 0.5, -3)
     bg.BackgroundColor3 = C_BG
     bg.Text = ""
     Instance.new("UICorner", bg).CornerRadius = UDim.new(1, 0)
 
     local fill = Instance.new("Frame", bg)
     fill.Size = UDim2.new((defaultV - minV) / (maxV - minV), 0, 1, 0)
-    fill.BackgroundColor3 = C_GREEN
+    fill.BackgroundColor3 = C_ACCENT
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame", fill)
+    knob.Size = UDim2.new(0, 12, 0, 12)
+    knob.Position = UDim2.new(1, -6, 0.5, -6)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
     local dragging = false
     local function update(input)
@@ -300,71 +454,74 @@ local function addSlider(parent, y, labelText, minV, maxV, defaultV, onChange)
         onChange(v)
     end
     bg.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging = true; update(i)
-        end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true; update(i) end
     end)
     UIS.InputChanged:Connect(function(i)
-        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            update(i)
-        end
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then update(i) end
     end)
     UIS.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end)
 end
 
-local farmTab = createTab("AutoFarm", 1)
-local setTab = createTab("Settings", 2)
+-- Create Tabs
+local mainTab = createTab("Main", "👤", 1)
+local worldTab = createTab("World", "🌐", 2)
+local setTab = createTab("Settings", "⚙", 3)
 
-addToggle(farmTab, 4, "Farm Boss (Priority 1)", false, function(v)
-    cfg.farmBoss = v; lockedTarget = nil
-end)
-addDropdown(farmTab, 46, "Select Boss", function() return BOSSES end, cfg.boss.label, function(item)
-    cfg.boss = item; lockedTarget = nil
-end, false)
-addToggle(farmTab, 92, "Farm Mobs (Priority 2)", false, function(v)
-    cfg.farmMob = v; lockedTarget = nil
-end)
-addDropdown(farmTab, 134, "Select Mob", function() return MOBS end, cfg.mob.label, function(item)
-    cfg.mob = item; lockedTarget = nil
-end, false)
+-- MAIN TAB (Multi-Boss + Multi-Mob)
+addSection(mainTab, "Farm Boss (Priority 1)")
+addMultiDropdown(mainTab, "Select Bosses", BOSSES, cfg.selectedBosses, function() lockedTarget = nil end)
+addToggle(mainTab, "Farm Selected Bosses", false, function(v) cfg.farmBoss = v; lockedTarget = nil end)
 
-addToggle(setTab, 4, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
-addDropdown(setTab, 46, "Weapon", function()
+addSection(mainTab, "Farm Mob (Priority 2)")
+addMultiDropdown(mainTab, "Select Mobs", MOBS, cfg.selectedMobs, function() lockedTarget = nil end)
+addToggle(mainTab, "Farm Selected Mobs", false, function(v) cfg.farmMob = v; lockedTarget = nil end)
+
+-- WORLD TAB
+addSection(worldTab, "Island Teleports")
+for islandName, cf in pairs(ISLANDS) do
+    local tpBtn = Instance.new("TextButton", worldTab)
+    tpBtn.Size = UDim2.new(1, -6, 0, 34)
+    tpBtn.BackgroundColor3 = C_ROW
+    tpBtn.Text = "Teleport to " .. islandName .. " Island"
+    tpBtn.TextColor3 = C_TEXT
+    tpBtn.Font = Enum.Font.GothamSemibold
+    tpBtn.TextSize = 12
+    Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 6)
+    tpBtn.MouseButton1Click:Connect(function()
+        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then hrp.CFrame = cf end
+    end)
+end
+
+-- SETTINGS TAB
+addSection(setTab, "Combat & Movement")
+addToggle(setTab, "Auto Equip Weapon", true, function(v) cfg.autoEquip = v end)
+addSingleDropdown(setTab, "Weapon", function()
     local tools, seen = {}, {}
     for _, container in ipairs({LP.Backpack, LP.Character}) do
         if container then
             for _, t in ipairs(container:GetChildren()) do
-                if t:IsA("Tool") and not seen[t.Name] then
-                    seen[t.Name] = true
-                    table.insert(tools, {name = t.Name, label = t.Name})
-                end
+                if t:IsA("Tool") and not seen[t.Name] then seen[t.Name] = true; table.insert(tools, {name = t.Name, label = t.Name}) end
             end
         end
     end
     if #tools == 0 then table.insert(tools, {name = "None", label = "No Tools Found"}) end
     return tools
-end, "Click or Refresh", function(item) cfg.weapon = item.name end, true)
+end, "Auto / Refresh", function(item) cfg.weapon = item.name end, true)
 
-addDropdown(setTab, 88, "Travel Method", function()
-    return {
-        {name = "InstantTP", label = "Instant TP (Snap)"},
-        {name = "Tween", label = "Tween (Air Flight)"},
-        {name = "WalkTo", label = "WalkTo (Ground)"}
-    }
-end, "Instant TP (Snap)", function(item) cfg.travel = item.name end, false)
-
-addDropdown(setTab, 130, "Hit Position", function()
+addSingleDropdown(setTab, "Teleport Position", function()
     return {{name = "Behind", label = "Behind"}, {name = "Above", label = "Above"}, {name = "Below", label = "Below"}}
 end, "Behind", function(item) cfg.method = item.name end, false)
 
-addSlider(setTab, 172, "Distance Offset", 1, 15, cfg.dist, function(v) cfg.dist = v end)
-addSlider(setTab, 228, "Tween Speed", 25, 200, cfg.speed, function(v) cfg.speed = v end)
-addToggle(setTab, 284, "Noclip (Tween / TP)", true, function(v) cfg.noclip = v end)
+addSingleDropdown(setTab, "Travel Method", function()
+    return {{name = "InstantTP", label = "Instant TP"}, {name = "Tween", label = "Tween"}, {name = "WalkTo", label = "WalkTo"}}
+end, "Instant TP", function(item) cfg.travel = item.name end, false)
 
+addSlider(setTab, "Teleport Distance", 1, 15, cfg.dist, function(v) cfg.dist = v end)
+addSlider(setTab, "Tween Speed", 25, 200, cfg.speed, function(v) cfg.speed = v end)
+addToggle(setTab, "Noclip", true, function(v) cfg.noclip = v end)
 local function getOffsetCFrame()
     local d = cfg.dist
     if cfg.method == "Above" then return CFrame.new(0, d, 0) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -379,30 +536,41 @@ local function isAlive(model)
     return hum ~= nil and hum.Health > 0 and tHrp ~= nil
 end
 
-local function findClosest(targetData)
+local function getActiveList(items, selectedTable)
+    local active = {}
+    for i, item in ipairs(items) do
+        if selectedTable[i] then table.insert(active, item) end
+    end
+    return active
+end
+
+local function findClosestFromList(targetList)
     local char = LP.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return nil end
+    if not hrp or #targetList == 0 then return nil, nil end
 
     local gameFolder = workspace:FindFirstChild("Game")
     local npcsFolder = gameFolder and gameFolder:FindFirstChild("Npcs")
     local mobsRoot = npcsFolder and npcsFolder:FindFirstChild("Mobs")
-    if not mobsRoot then return nil end
+    if not mobsRoot then return nil, nil end
 
-    local searchFolder = (targetData.folder ~= "" and mobsRoot:FindFirstChild(targetData.folder)) or mobsRoot
-    if not searchFolder then return nil end
-
-    local closest, shortest = nil, math.huge
-    for _, obj in ipairs(searchFolder:GetChildren()) do
-        if obj.Name == targetData.name and obj:IsA("Model") and isAlive(obj) then
-            local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
-            if dist < shortest then
-                shortest = dist
-                closest = obj
+    local closest, matchedData, shortest = nil, nil, math.huge
+    for _, data in ipairs(targetList) do
+        local searchFolder = (data.folder ~= "" and mobsRoot:FindFirstChild(data.folder)) or mobsRoot
+        if searchFolder then
+            for _, obj in ipairs(searchFolder:GetChildren()) do
+                if obj.Name == data.name and obj:IsA("Model") and isAlive(obj) then
+                    local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
+                    if dist < shortest then
+                        shortest = dist
+                        closest = obj
+                        matchedData = data
+                    end
+                end
             end
         end
     end
-    return closest
+    return closest, matchedData
 end
 
 local function equipSelectedWeapon(char, hum)
@@ -434,36 +602,39 @@ task.spawn(function()
             local hum = char and char:FindFirstChildOfClass("Humanoid")
 
             if not cfg.farmBoss and not cfg.farmMob then
-                lockedTarget = nil; statusLbl.Text = "Status:\nIdle"; return
+                lockedTarget = nil; statusLbl.Text = "Status: Idle"; return
             end
-            if not hrp or not hum then statusLbl.Text = "Status:\nRespawning..."; return end
+            if not hrp or not hum then statusLbl.Text = "Status: Respawning..."; return end
 
             equipSelectedWeapon(char, hum)
 
-            local activeData = cfg.farmBoss and cfg.boss or cfg.mob
-            if cfg.farmBoss then
-                local b = findClosest(cfg.boss)
+            local activeBosses = cfg.farmBoss and getActiveList(BOSSES, cfg.selectedBosses) or {}
+            local activeMobs = cfg.farmMob and getActiveList(MOBS, cfg.selectedMobs) or {}
+
+            if #activeBosses > 0 then
+                local b = findClosestFromList(activeBosses)
                 if b then lockedTarget = b end
             end
 
             if not isAlive(lockedTarget) then
                 lockedTarget = nil
-                if cfg.farmBoss then
-                    lockedTarget = findClosest(cfg.boss)
-                    if not lockedTarget and cfg.farmMob then activeData = cfg.mob end
-                end
-                if not lockedTarget and cfg.farmMob then
-                    lockedTarget = findClosest(cfg.mob)
-                    activeData = cfg.mob
-                end
+                if #activeBosses > 0 then lockedTarget = findClosestFromList(activeBosses) end
+                if not lockedTarget and #activeMobs > 0 then lockedTarget = findClosestFromList(activeMobs) end
             end
 
-            local islandCF = ISLANDS[activeData.island]
-            if not lockedTarget and islandCF and (hrp.Position - islandCF.Position).Magnitude > 350 then
-                if tick() - lastTp > 1.5 then
+            local combinedPool = (#activeBosses > 0) and activeBosses or activeMobs
+            if not lockedTarget and #combinedPool > 0 then
+                if tick() - lastTp > 2.2 then
                     lastTp = tick()
-                    hrp.CFrame = islandCF
-                    statusLbl.Text = "Teleporting:\n" .. activeData.island
+                    islandCycleIdx = (islandCycleIdx % #combinedPool) + 1
+                    local nextData = combinedPool[islandCycleIdx]
+                    local islandCF = ISLANDS[nextData.island]
+                    if islandCF and (hrp.Position - islandCF.Position).Magnitude > 350 then
+                        hrp.CFrame = islandCF
+                        statusLbl.Text = "Checking:\n" .. nextData.island
+                    else
+                        statusLbl.Text = "Waiting:\n" .. nextData.name
+                    end
                 end
                 return
             end
@@ -474,7 +645,7 @@ task.spawn(function()
                 local diff = goal.Position - hrp.Position
                 local dist = diff.Magnitude
 
-                statusLbl.Text = "Target:\n" .. lockedTarget.Name .. "\n(" .. math.floor(dist) .. "m)"
+                statusLbl.Text = "Target:\n" .. lockedTarget.Name .. " (" .. math.floor(dist) .. "m)"
 
                 if cfg.travel == "InstantTP" then
                     hrp.AssemblyLinearVelocity = Vector3.zero
@@ -504,7 +675,7 @@ task.spawn(function()
                     if equipped then equipped:Activate() end
                 end
             else
-                statusLbl.Text = "Status:\nWaiting (" .. activeData.island .. ")"
+                statusLbl.Text = "Status:\nSelect Targets"
             end
         end)
 
@@ -512,6 +683,3 @@ task.spawn(function()
         task.wait(0.05)
     end
 end)
-
-
-
