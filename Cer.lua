@@ -22,7 +22,8 @@ local MOBS = {
     {name = "Hollow", folder = "Hueco Island", island = "Hueco", label = "Hollow (Lv 150+)"},
     {name = "Demon", folder = "Demon Slayer", island = "Demon", label = "Demon (Lv 240+)"},
     {name = "Cursed Student", folder = "Jujutsu Island", island = "Jujutsu", label = "Cursed Student (Lv 335+)"},
-    {name = "Saiyan Warrior", folder = "NameK Island", island = "NameK", label = "Saiyan Warrior (Lv 435+)"}
+    {name = "Saiyan Warrior", folder = "NameK Island", island = "NameK", label = "Saiyan Warrior (Lv 435+)"},
+    {name = "Giant Present", folder = "", island = "Global", label = "Giant Present"}
 }
 
 local BOSSES = {
@@ -363,6 +364,7 @@ end, "Behind", function(item) cfg.method = item.name end, false)
 addSlider(setTab, 172, "Distance Offset", 1, 15, cfg.dist, function(v) cfg.dist = v end)
 addSlider(setTab, 228, "Tween Speed", 25, 200, cfg.speed, function(v) cfg.speed = v end)
 addToggle(setTab, 284, "Noclip (Tween / TP)", true, function(v) cfg.noclip = v end)
+
 local function getOffsetCFrame()
     local d = cfg.dist
     if cfg.method == "Above" then return CFrame.new(0, d, 0) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -385,11 +387,13 @@ local function findClosest(targetData)
     local gameFolder = workspace:FindFirstChild("Game")
     local npcsFolder = gameFolder and gameFolder:FindFirstChild("Npcs")
     local mobsRoot = npcsFolder and npcsFolder:FindFirstChild("Mobs")
-    local islandFolder = mobsRoot and mobsRoot:FindFirstChild(targetData.folder)
-    if not islandFolder then return nil end
+    if not mobsRoot then return nil end
+
+    local searchFolder = (targetData.folder ~= "" and mobsRoot:FindFirstChild(targetData.folder)) or mobsRoot
+    if not searchFolder then return nil end
 
     local closest, shortest = nil, math.huge
-    for _, obj in ipairs(islandFolder:GetChildren()) do
+    for _, obj in ipairs(searchFolder:GetChildren()) do
         if obj.Name == targetData.name and obj:IsA("Model") and isAlive(obj) then
             local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
             if dist < shortest then
@@ -508,3 +512,6 @@ task.spawn(function()
         task.wait(0.05)
     end
 end)
+
+
+
