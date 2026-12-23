@@ -5,6 +5,7 @@ end
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
 local LP = Players.LocalPlayer
 
 local BG_ASSET_ID = "rbxassetid://5206932266"
@@ -15,7 +16,19 @@ local ISLANDS = {
     Hueco = CFrame.new(322, 59.0000305, 919, -1, 0, 0, 0, 1, 0, 0, 0, -1),
     Demon = CFrame.new(-557.836975, 14.2019997, 2691.09106, 0, 0, 1, 0, 1, 0, -1, 0, 0),
     Jujutsu = CFrame.new(-2716.52197, 35.2729988, 846.651001, 1, 0, 0, 0, 1, 0, 0, 0, 1),
-    NameK = CFrame.new(-2681.62109, 26.9389992, -2006.76294, 0.636975944, 0, 0.770883679, 0, 1, 0, -0.770883679, 0, 0.636975944)
+    NameK = CFrame.new(-2681.62109, 26.9389992, -2006.76294, 0.636975944, 0, 0.770883679, 0, 1, 0, -0.770883679, 0, 0.636975944),
+    Destroyed = CFrame.new(248, 21.5790005, -1872, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+    FrierenSpot = CFrame.new(-2734.5, 43.9999733, 2484.99976, -0.707134247, 0, 0.707079291, 0, 1, 0, -0.707079291, 0, -0.707134247)
+}
+
+local ALL_SCAN_ISLANDS = {
+    "Starter", "Skeleton", "Hueco", "Demon", "Jujutsu", "NameK", "Destroyed", "FrierenSpot"
+}
+
+local SPECIAL_BOSSES = {
+    {name = "Giant Present", folder = "", island = "Global", isGlobal = true, label = "Giant Present (Top Priority)"},
+    {name = "Goku Black", folder = "Destroyed Island", island = "Destroyed", label = "Goku Black (World Boss)"},
+    {name = "Frieren", folder = "", island = "FrierenSpot", summonArg = "Frieren", label = "Frieren (Auto-Summon)"}
 }
 
 local MOBS = {
@@ -24,8 +37,7 @@ local MOBS = {
     {name = "Hollow", folder = "Hueco Island", island = "Hueco", label = "Hollow (Lv 150+)"},
     {name = "Demon", folder = "Demon Slayer", island = "Demon", label = "Demon (Lv 240+)"},
     {name = "Cursed Student", folder = "Jujutsu Island", island = "Jujutsu", label = "Cursed Student (Lv 335+)"},
-    {name = "Saiyan Warrior", folder = "NameK Island", island = "NameK", label = "Saiyan Warrior (Lv 435+)"},
-    {name = "Giant Present", folder = "", island = "Global", label = "Giant Present"}
+    {name = "Saiyan Warrior", folder = "NameK Island", island = "NameK", label = "Saiyan Warrior (Lv 435+)"}
 }
 
 local BOSSES = {
@@ -41,7 +53,9 @@ local BOSSES = {
 }
 
 local cfg = {
-    farmMob = false, farmBoss = false, autoEquip = true, noclip = true,
+    farmSpecial = false, autoSummon = false, farmMob = false, farmBoss = false,
+    autoEquip = true, noclip = true,
+    selectedSpecial = {[1] = true, [2] = true, [3] = true},
     selectedMobs = {[1] = true},
     selectedBosses = {[8] = true, [9] = true},
     weapon = "None", travel = "InstantTP", method = "Behind", dist = 4, speed = 75
@@ -49,6 +63,7 @@ local cfg = {
 
 local lockedTarget = nil
 local islandCycleIdx = 1
+local globalScanIdx = 1
 
 local C_BG = Color3.fromRGB(16, 13, 24)
 local C_SIDE = Color3.fromRGB(22, 18, 34)
@@ -56,9 +71,6 @@ local C_ROW = Color3.fromRGB(30, 24, 46)
 local C_ACCENT = Color3.fromRGB(157, 78, 221)
 local C_TEXT = Color3.fromRGB(240, 238, 248)
 local C_MUTED = Color3.fromRGB(185, 178, 206)
-
-
-
 local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
@@ -91,7 +103,6 @@ local mStroke = Instance.new("UIStroke", main)
 mStroke.Color = Color3.fromRGB(52, 40, 82)
 mStroke.Thickness = 1.5
 
--- Background Image Layer
 local bgImg = Instance.new("ImageLabel", main)
 bgImg.Size = UDim2.new(1, 0, 1, 0)
 bgImg.Position = UDim2.new(0, 0, 0, 0)
@@ -101,7 +112,6 @@ bgImg.ScaleType = Enum.ScaleType.Crop
 bgImg.ZIndex = 0
 Instance.new("UICorner", bgImg).CornerRadius = UDim.new(0, 8)
 
--- Dark tint overlay so text & buttons stay crisp over the image
 local bgTint = Instance.new("Frame", main)
 bgTint.Size = UDim2.new(1, 0, 1, 0)
 bgTint.BackgroundColor3 = C_BG
@@ -151,7 +161,7 @@ closeBtn.ZIndex = 3
 
 minBtn.MouseButton1Click:Connect(function() main.Visible = false; reopenBtn.Visible = true end)
 reopenBtn.MouseButton1Click:Connect(function() main.Visible = true; reopenBtn.Visible = false end)
-closeBtn.MouseButton1Click:Connect(function() cfg.farmMob = false; cfg.farmBoss = false; gui:Destroy() end)
+closeBtn.MouseButton1Click:Connect(function() cfg.farmSpecial = false; cfg.farmMob = false; cfg.farmBoss = false; gui:Destroy() end)
 
 local side = Instance.new("Frame", main)
 side.Size = UDim2.new(0, 125, 1, -36)
@@ -179,7 +189,6 @@ content.Size = UDim2.new(1, -133, 1, -42)
 content.Position = UDim2.new(0, 129, 0, 38)
 content.BackgroundTransparency = 1
 content.ZIndex = 2
-
 local pages, tabBtns = {}, {}
 local function createTab(name, icon, order)
     local page = Instance.new("ScrollingFrame", content)
@@ -221,7 +230,6 @@ local function createTab(name, icon, order)
     return page
 end
 
--- Plain Text Section Header (No RichText/HTML tags)
 local function addSection(parent, title)
     local bar = Instance.new("Frame", parent)
     bar.Size = UDim2.new(1, -6, 0, 26)
@@ -327,8 +335,9 @@ local function addMultiDropdown(parent, label, items, selectedTable, onChanged)
     end
     updateSummary()
 
+    local listHeight = math.min(#items * 26 + 4, 130)
     local list = Instance.new("ScrollingFrame", holder)
-    list.Size = UDim2.new(1, -16, 0, 130)
+    list.Size = UDim2.new(1, -16, 0, listHeight)
     list.Position = UDim2.new(0, 8, 0, 42)
     list.BackgroundColor3 = C_BG
     list.BackgroundTransparency = 0.15
@@ -336,7 +345,7 @@ local function addMultiDropdown(parent, label, items, selectedTable, onChanged)
     list.ScrollBarImageColor3 = C_ACCENT
     list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
     list.ZIndex = 4
-        Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
+    Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
 
     for i, item in ipairs(items) do
         local opt = Instance.new("TextButton", list)
@@ -365,7 +374,7 @@ local function addMultiDropdown(parent, label, items, selectedTable, onChanged)
     local open = false
     boxBtn.MouseButton1Click:Connect(function()
         open = not open
-        holder.Size = open and UDim2.new(1, -6, 0, 178) or UDim2.new(1, -6, 0, 38)
+        holder.Size = open and UDim2.new(1, -6, 0, 48 + listHeight) or UDim2.new(1, -6, 0, 38)
     end)
 end
 local function addSingleDropdown(parent, label, getItems, defaultText, onSelect, hasRefresh)
@@ -536,6 +545,11 @@ local mainTab = createTab("Main", "👤", 1)
 local worldTab = createTab("World", "🌐", 2)
 local setTab = createTab("Settings", "⚙", 3)
 
+addSection(mainTab, "Special Bosses (Top Priority)")
+addMultiDropdown(mainTab, "Select Special", SPECIAL_BOSSES, cfg.selectedSpecial, function() lockedTarget = nil end)
+addToggle(mainTab, "Farm Special Bosses", false, function(v) cfg.farmSpecial = v; lockedTarget = nil end)
+addToggle(mainTab, "Auto Summon Special", false, function(v) cfg.autoSummon = v end)
+
 addSection(mainTab, "Farm Boss (Priority 1)")
 addMultiDropdown(mainTab, "Select Bosses", BOSSES, cfg.selectedBosses, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Selected Bosses", false, function(v) cfg.farmBoss = v; lockedTarget = nil end)
@@ -544,13 +558,23 @@ addSection(mainTab, "Farm Mob (Priority 2)")
 addMultiDropdown(mainTab, "Select Mobs", MOBS, cfg.selectedMobs, function() lockedTarget = nil end)
 addToggle(mainTab, "Farm Selected Mobs", false, function(v) cfg.farmMob = v; lockedTarget = nil end)
 
-addSection(worldTab, "Island Teleports")
-for islandName, cf in pairs(ISLANDS) do
+addSection(worldTab, "Island & Boss Teleports")
+local tpOrder = {
+    {label = "Starter Island", cf = ISLANDS.Starter},
+    {label = "Skeleton Island", cf = ISLANDS.Skeleton},
+    {label = "Hueco Island", cf = ISLANDS.Hueco},
+    {label = "Demon Island", cf = ISLANDS.Demon},
+    {label = "Jujutsu Island", cf = ISLANDS.Jujutsu},
+    {label = "NameK Island", cf = ISLANDS.NameK},
+    {label = "Destroyed Island (Goku Black)", cf = ISLANDS.Destroyed},
+    {label = "Frieren Spawn Location", cf = ISLANDS.FrierenSpot},
+}
+for _, info in ipairs(tpOrder) do
     local tpBtn = Instance.new("TextButton", worldTab)
     tpBtn.Size = UDim2.new(1, -6, 0, 34)
     tpBtn.BackgroundColor3 = C_ROW
     tpBtn.BackgroundTransparency = 0.22
-    tpBtn.Text = "Teleport to " .. islandName .. " Island"
+    tpBtn.Text = "Teleport to " .. info.label
     tpBtn.TextColor3 = C_TEXT
     tpBtn.Font = Enum.Font.GothamSemibold
     tpBtn.TextSize = 12
@@ -558,7 +582,7 @@ for islandName, cf in pairs(ISLANDS) do
     Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 6)
     tpBtn.MouseButton1Click:Connect(function()
         local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        if hrp then hrp.CFrame = cf end
+        if hrp then hrp.CFrame = info.cf end
     end)
 end
 
@@ -622,15 +646,28 @@ local function findClosestFromList(targetList)
 
     local closest, matchedData, shortest = nil, nil, math.huge
     for _, data in ipairs(targetList) do
-        local searchFolder = (data.folder ~= "" and mobsRoot:FindFirstChild(data.folder)) or mobsRoot
-        if searchFolder then
-            for _, obj in ipairs(searchFolder:GetChildren()) do
+        if data.isGlobal then
+            for _, obj in ipairs(mobsRoot:GetDescendants()) do
                 if obj.Name == data.name and obj:IsA("Model") and isAlive(obj) then
                     local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
                     if dist < shortest then
                         shortest = dist
                         closest = obj
                         matchedData = data
+                    end
+                end
+            end
+        else
+            local searchFolder = (data.folder ~= "" and mobsRoot:FindFirstChild(data.folder)) or mobsRoot
+            if searchFolder then
+                for _, obj in ipairs(searchFolder:GetChildren()) do
+                    if obj.Name == data.name and obj:IsA("Model") and isAlive(obj) then
+                        local dist = (hrp.Position - obj.HumanoidRootPart.Position).Magnitude
+                        if dist < shortest then
+                            shortest = dist
+                            closest = obj
+                            matchedData = data
+                        end
                     end
                 end
             end
@@ -651,15 +688,14 @@ local function equipSelectedWeapon(char, hum)
 end
 
 RunService.Stepped:Connect(function()
-    if (cfg.farmMob or cfg.farmBoss) and (cfg.travel == "Tween" or cfg.travel == "InstantTP") and cfg.noclip and LP.Character then
+    if (cfg.farmSpecial or cfg.farmMob or cfg.farmBoss) and (cfg.travel == "Tween" or cfg.travel == "InstantTP") and cfg.noclip and LP.Character then
         for _, part in ipairs(LP.Character:GetDescendants()) do
             if part:IsA("BasePart") then part.CanCollide = false end
         end
     end
 end)
-
 task.spawn(function()
-    local lastAttack, lastJump, lastTp = 0, 0, 0
+    local lastAttack, lastJump, lastTp, lastSummon = 0, 0, 0, 0
 
     while gui and gui.Parent do
         local ok, err = pcall(function()
@@ -667,28 +703,83 @@ task.spawn(function()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-            if not cfg.farmBoss and not cfg.farmMob then
+            if not cfg.farmSpecial and not cfg.farmBoss and not cfg.farmMob then
                 lockedTarget = nil; statusLbl.Text = "Status: Idle"; return
             end
             if not hrp or not hum then statusLbl.Text = "Status: Respawning..."; return end
 
             equipSelectedWeapon(char, hum)
 
+            local activeSpecial = cfg.farmSpecial and getActiveList(SPECIAL_BOSSES, cfg.selectedSpecial) or {}
             local activeBosses = cfg.farmBoss and getActiveList(BOSSES, cfg.selectedBosses) or {}
             local activeMobs = cfg.farmMob and getActiveList(MOBS, cfg.selectedMobs) or {}
 
-            if #activeBosses > 0 then
+            local giantPresentList, otherSpecialList = {}, {}
+            for _, item in ipairs(activeSpecial) do
+                if item.isGlobal then table.insert(giantPresentList, item)
+                else table.insert(otherSpecialList, item) end
+            end
+
+            if #giantPresentList > 0 then
+                local gp = findClosestFromList(giantPresentList)
+                if gp then lockedTarget = gp end
+            end
+
+            if not isAlive(lockedTarget) and #otherSpecialList > 0 then
+                local sb = findClosestFromList(otherSpecialList)
+                if sb then lockedTarget = sb end
+            end
+
+            if cfg.autoSummon and #otherSpecialList > 0 and tick() - lastSummon > 3.0 then
+                for _, sbData in ipairs(otherSpecialList) do
+                    if sbData.summonArg and not findClosestFromList({sbData}) then
+                        lastSummon = tick()
+                        local summonCF = ISLANDS[sbData.island]
+                        if summonCF and (hrp.Position - summonCF.Position).Magnitude > 150 then
+                            hrp.CFrame = summonCF
+                        end
+                        local remotes = RS:FindFirstChild("Remotes")
+                        local reaperRemote = remotes and remotes:FindFirstChild("ReaperSummon")
+                        if reaperRemote then
+                            reaperRemote:FireServer("Summon", sbData.summonArg)
+                            statusLbl.Text = "Summoning:\n" .. sbData.name
+                        end
+                        break
+                    end
+                end
+            end
+
+            if not isAlive(lockedTarget) and #activeBosses > 0 then
                 local b = findClosestFromList(activeBosses)
                 if b then lockedTarget = b end
             end
 
             if not isAlive(lockedTarget) then
                 lockedTarget = nil
-                if #activeBosses > 0 then lockedTarget = findClosestFromList(activeBosses) end
+                if #giantPresentList > 0 then lockedTarget = findClosestFromList(giantPresentList) end
+                if not lockedTarget and #otherSpecialList > 0 then lockedTarget = findClosestFromList(otherSpecialList) end
+                if not lockedTarget and #activeBosses > 0 then lockedTarget = findClosestFromList(activeBosses) end
                 if not lockedTarget and #activeMobs > 0 then lockedTarget = findClosestFromList(activeMobs) end
             end
 
-            local combinedPool = (#activeBosses > 0) and activeBosses or activeMobs
+            if not lockedTarget and #giantPresentList > 0 then
+                if tick() - lastTp > 1.8 then
+                    lastTp = tick()
+                    globalScanIdx = (globalScanIdx % #ALL_SCAN_ISLANDS) + 1
+                    local scanName = ALL_SCAN_ISLANDS[globalScanIdx]
+                    local scanCF = ISLANDS[scanName]
+                    if scanCF then
+                        hrp.CFrame = scanCF
+                        statusLbl.Text = "Scanning Gift:\n" .. scanName
+                    end
+                end
+                return
+            end
+
+            local combinedPool = (#otherSpecialList > 0 and otherSpecialList)
+                or (#activeBosses > 0 and activeBosses)
+                or activeMobs
+
             if not lockedTarget and #combinedPool > 0 then
                 if tick() - lastTp > 2.2 then
                     lastTp = tick()
